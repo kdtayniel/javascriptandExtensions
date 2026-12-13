@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>keep the consol</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand-mark">&gt;_</div>
+        <div>
+          <h1>keep the consol</h1>
+          <p>페이지에서 JavaScript 실행</p>
+        </div>
+      </header>
+
+      <label class="field-label" for="code">실행할 코드</label>
+      <textarea id="code" spellcheck="false" placeholder="console.log('Hello, world!');"></textarea>
+
+      <label class="auto-row" for="autoRun">
+        <span><strong>사이트 이동 시 자동 실행</strong><small>페이지 로드가 끝나면 저장된 코드를 실행합니다.</small></span>
+        <input id="autoRun" type="checkbox">
+      </label>
+
+      <label class="auto-row" for="removeCsp">
+        <span><strong>모든 사이트에서 CSP 제거</strong><small>HTTP/HTTPS 페이지 응답의 CSP 헤더를 제거합니다. 사이트 보안이 낮아집니다.</small></span>
+        <input id="removeCsp" type="checkbox">
+      </label>
+
+      <div class="actions">
+        <button id="save" class="secondary" type="button">코드 저장</button>
+        <button id="run" class="primary" type="button">▶ 지금 실행</button>
+      </div>
+      <p id="status" role="status" aria-live="polite"></p>
+      <p class="hint">chrome:// 페이지와 확장 프로그램 스토어에서는 실행할 수 없습니다.</p>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

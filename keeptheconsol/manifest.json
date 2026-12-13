@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "keep the consol",
+  "version": "1.0.0",
+  "description": "Save JavaScript snippets and run them on the current page or automatically on other sites.",
+  "permissions": ["activeTab", "storage", "scripting", "tabs", "declarativeNetRequest"],
+  "host_permissions": ["<all_urls>"],
+  "action": {
+    "default_title": "keep the consol",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
