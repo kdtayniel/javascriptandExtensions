@@ -1,71 +1,26 @@
-const codeEl=document.getElementById("code");
-const autoEl=document.getElementById("autoRun");
-const statusEl=document.getElementById("status");
-const SCRIPT_ID="saved-user-javascript";
-function status(message,error=false){statusEl.textContent=message;statusEl.classList.toggle("error",error)}
-async function hasUserScriptAccess(){
-  if(!chrome.userScripts) throw new Error("이 Chrome에서는 User Scripts API를 사용할 수 없습니다. Chrome을 최신 버전으로 업데이트하세요.");
+const $=id=>document.getElementById(id);
+const P={openai:{name:"ChatGPT",model:"gpt-6.3-astra"},gemini:{name:"Gemini",model:"gemini-2.5-flash"},claude:{name:"Claude",model:"claude-sonnet-4-5"},grok:{name:"Grok",model:"grok-4.7"}};
+const SID="saved-user-javascript";let chats={openai:[],gemini:[],claude:[],grok:[]},busy=false;
+const p=()=>$("provider").value;
+function msg(t,err=false){$("aiStatus").textContent=t;$("aiStatus").style.color=err?"#c5221f":"#188038"}
+function stat(t,err=false){$("status").textContent=t;$("status").style.color=err?"#c5221f":"#188038"}
+function draw(){let k=p();$("chatTitle").textContent=P[k].name+" 대화";let box=$("messages");box.replaceChildren();if(!chats[k].length){let e=document.createElement("p");e.className="empty";e.textContent="질문을 입력해 대화를 시작하세요.";box.append(e)}for(let m of chats[k]){let e=document.createElement("div");e.className="message "+m.role;e.textContent=m.content;box.append(e)}box.scrollTop=box.scrollHeight}
+async function load(){let s=await chrome.storage.local.get(["apiKeys","models","chats"]);chats=s.chats||chats;$("apiKey").value=(s.apiKeys||{})[p()]||"";$("model").value=(s.models||{})[p()]||P[p()].model;draw()}
+$("provider").onchange=()=>load().catch(e=>msg(e.message));
+$("saveKey").onclick=async()=>{let s=await chrome.storage.local.get(["apiKeys","models"]),k=p();s.apiKeys=s.apiKeys||{};s.models=s.models||{};s.apiKeys[k]=$("apiKey").value.trim();s.models[k]=$("model").value.trim()||P[k].model;await chrome.storage.local.set({apiKeys:s.apiKeys,models:s.models});msg("API 키와 모델을 저장했습니다.")};
+$("clearKey").onclick=async()=>{let s=await chrome.storage.local.get("apiKeys"),a=s.apiKeys||{};delete a[p()];await chrome.storage.local.set({apiKeys:a});$("apiKey").value="";msg("저장된 API 키를 삭제했습니다.")};
+$("clearChat").onclick=async()=>{chats[p()]=[];await chrome.storage.local.set({chats});draw();msg("대화를 지웠습니다.")};
+async function callAPI(k,key,model,history){
+ if(k==="openai"){let r=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},body:JSON.stringify({model,input:history.map(x=>({role:x.role==="assistant"?"assistant":"user",content:x.content}))})}),j=await r.json();if(!r.ok)throw Error(j.error?.message||"OpenAI API 오류 "+r.status);return(j.output||[]).flatMap(x=>x.content||[]).filter(x=>x.type==="output_text").map(x=>x.text).join("\n")||"응답 텍스트가 없습니다."}
+ if(k==="gemini"){let url="https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent?key="+encodeURIComponent(key),contents=history.map(x=>({role:x.role==="assistant"?"model":"user",parts:[{text:x.content}]})),r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents})}),j=await r.json();if(!r.ok)throw Error(j.error?.message||"Gemini API 오류 "+r.status);return(j.candidates?.[0]?.content?.parts||[]).map(x=>x.text||"").join("\n")||"응답 텍스트가 없습니다."}
+ if(k==="claude"){let r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"Content-Type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model,max_tokens:2048,messages:history.map(x=>({role:x.role,content:x.content}))})}),j=await r.json();if(!r.ok)throw Error(j.error?.message||"Claude API 오류 "+r.status);return(j.content||[]).filter(x=>x.type==="text").map(x=>x.text).join("\n")}
+ if(k==="grok"){let r=await fetch("https://api.x.ai/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},body:JSON.stringify({model,messages:history.map(x=>({role:x.role,content:x.content}))})}),j=await r.json();if(!r.ok)throw Error(j.error?.message||"Grok API 오류 "+r.status);return j.choices?.[0]?.message?.content||"응답 텍스트가 없습니다."}
 }
-async function syncAuto(){
-  await hasUserScriptAccess();
-  const {savedCode="",autoRun=false}=await chrome.storage.local.get({savedCode:"",autoRun:false});
-  const old=await chrome.userScripts.getScripts({ids:[SCRIPT_ID]});
-  if(!autoRun||!savedCode.trim()){
-    if(old.length) await chrome.userScripts.unregister({ids:[SCRIPT_ID]});
-    return;
-  }
-  const script={
-    id:SCRIPT_ID,
-    matches:["<all_urls>"],
-    js:[{code:savedCode}],
-    runAt:"document_idle",
-    world:"MAIN",
-  };
-  if(old.length) await chrome.userScripts.update([script]);
-  else await chrome.userScripts.register([script]);
-}
-async function saveAll(){
-  await chrome.storage.local.set({savedCode:codeEl.value,autoRun:autoEl.checked});
-  await syncAuto();
-}
-async function init(){
-  const saved=await chrome.storage.local.get({savedCode:null,autoRun:false});
-  autoEl.checked=saved.autoRun;
-  if(saved.savedCode!==null){
-    codeEl.value=saved.savedCode;
-  }else{
-    const response=await fetch(chrome.runtime.getURL("bongo-cat.js"));
-    codeEl.value=await response.text();
-    await chrome.storage.local.set({savedCode:codeEl.value,autoRun:false});
-  }
-  status("코드 준비 완료. 저장하거나 현재 탭에서 실행하세요.");
-}
-document.getElementById("save").addEventListener("click",async()=>{
-  try{await saveAll();status("저장 완료.");}
-  catch(e){status("저장/자동실행 설정 오류: "+e.message,true);}
-});
-autoEl.addEventListener("change",async()=>{
-  try{await saveAll();status(autoEl.checked?"자동 실행을 켰어요. 기존 탭은 새로고침해야 적용됩니다.":"자동 실행을 껐어요.");}
-  catch(e){status(e.message,true);}
-});
-document.getElementById("run").addEventListener("click",async()=>{
-  try{
-    await chrome.storage.local.set({savedCode:codeEl.value,autoRun:autoEl.checked});
-    const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
-    if(!tab||!tab.id) throw new Error("현재 탭을 찾을 수 없습니다.");
-    const url=tab.url||"";
-    if(!/^https?:\/\//i.test(url)&&url!=="about:blank")
-      throw new Error("http/https 웹페이지 또는 주소창에서 직접 연 about:blank에서 실행해 주세요.");
-    await hasUserScriptAccess();
-    const result=await chrome.userScripts.execute({
-      target:{tabId:tab.id},
-      js:[{code:codeEl.value}],
-      world:"MAIN",
-      injectImmediately:true
-    });
-    const failed=result.find(x=>x.error);
-    if(failed) throw new Error(failed.error);
-    status("실행 요청 완료. 페이지 화면을 확인하세요.");
-  }catch(e){status("실행 실패: "+e.message,true);}
-});
-init().catch(e=>status("초기화 실패: "+e.message,true));
+async function send(){if(busy)return;let k=p(),q=$("question").value.trim(),key=$("apiKey").value.trim(),model=$("model").value.trim()||P[k].model;if(!q)return msg("질문을 입력하세요.",true);if(!key){$("settings").open=true;return msg("API 키를 먼저 입력하고 저장하세요.",true)}busy=true;$("send").disabled=true;chats[k].push({role:"user",content:q});$("question").value="";draw();try{await chrome.storage.local.set({chats});let a=await callAPI(k,key,model,chats[k]);chats[k].push({role:"assistant",content:a});await chrome.storage.local.set({chats});draw();msg("답변 완료.")}catch(e){chats[k].push({role:"assistant",content:"오류: "+e.message});await chrome.storage.local.set({chats});draw();msg(e.message,true)}finally{busy=false;$("send").disabled=false}}
+$("send").onclick=send;$("question").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}};
+async function userScripts(){if(!chrome.userScripts)throw Error("User Scripts API를 사용할 수 없습니다. Chrome을 업데이트하세요.");let {savedCode="",autoRun=false}=await chrome.storage.local.get({savedCode:"",autoRun:false}),old=await chrome.userScripts.getScripts({ids:[SID]});if(old.length)await chrome.userScripts.unregister({ids:[SID]});if(autoRun&&savedCode.trim())await chrome.userScripts.register([{id:SID,matches:["<all_urls>"],js:[{code:savedCode}],runAt:"document_idle",world:"MAIN"}])}
+async function initCode(){let s=await chrome.storage.local.get({savedCode:"",autoRun:false});$("code").value=s.savedCode;$("autoRun").checked=s.autoRun}
+$("save").onclick=async()=>{try{await chrome.storage.local.set({savedCode:$("code").value,autoRun:$("autoRun").checked});await userScripts();stat("JavaScript 저장 완료.")}catch(e){stat(e.message,true)}};
+$("autoRun").onchange=async()=>{try{await chrome.storage.local.set({savedCode:$("code").value,autoRun:$("autoRun").checked});await userScripts();stat("자동 실행 설정 변경 완료. 기존 탭은 새로고침하세요.")}catch(e){stat(e.message,true)}};
+$("run").onclick=async()=>{try{let [t]=await chrome.tabs.query({active:true,currentWindow:true});if(!t?.id)throw Error("현재 탭을 찾을 수 없습니다.");if(!/^https?:\/\//i.test(t.url||"")&&t.url!=="about:blank")throw Error("웹페이지 또는 about:blank에서 실행하세요.");let r=await chrome.userScripts.execute({target:{tabId:t.id},js:[{code:$("code").value}],world:"MAIN",injectImmediately:true});if(r.some(x=>x.error))throw Error(r.find(x=>x.error).error);stat("현재 탭에서 실행했습니다.")}catch(e){stat(e.message,true)}};
+Promise.all([load(),initCode()]).catch(e=>msg(e.message));
