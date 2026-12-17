@@ -1,0 +1,80 @@
+(() => {
+    // 기존 창 제거
+    const oldBox = document.getElementById('gojo-picker-box');
+    const oldOv = document.getElementById('gojo-mad-overlay');
+    if (oldBox) oldBox.remove();
+    if (oldOv) oldOv.remove();
+
+    // 사진 선택 UI 만들기
+    const box = document.createElement('div');
+    box.id = 'gojo-picker-box';
+    box.style.cssText = `
+        position: fixed; top: 20px; left: 20px; z-index: 2147483647;
+        background: #18181b; color: #fff; padding: 16px; border-radius: 12px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.6); font-family: sans-serif;
+        border: 1px solid #a855f7; display: flex; flex-direction: column; gap: 10px;
+    `;
+    box.innerHTML = `
+        <div style="font-weight:bold; font-size:14px;">🎬 매드무비 사진 선택</div>
+        <label style="font-size:12px;">1번 사진 (등장): <input type="file" id="g-file1" accept="image/*"></label>
+        <label style="font-size:12px;">2번 사진 (폭발): <input type="file" id="g-file2" accept="image/*"></label>
+        <button id="g-play" style="background:#a855f7; color:#fff; border:none; padding:8px; border-radius:6px; cursor:pointer; font-weight:bold;">재생하기</button>
+    `;
+    document.body.appendChild(box);
+
+    document.getElementById('g-play').onclick = () => {
+        const f1 = document.getElementById('g-file1').files[0];
+        const f2 = document.getElementById('g-file2').files[0];
+        if (!f1 || !f2) {
+            alert('1번과 2번 사진을 모두 선택해주세요!');
+            return;
+        }
+
+        // 선택한 파일을 브라우저에서 바로 읽을 수 있는 임시 주소로 변환
+        const IMG1 = URL.createObjectURL(f1);
+        const IMG2 = URL.createObjectURL(f2);
+        box.remove();
+
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes mad-intro {
+                0% { transform: scale(0.8); filter: brightness(0); opacity: 0; }
+                20% { transform: scale(1.05); filter: brightness(1.5); opacity: 1; }
+                40% { transform: scale(1.0); filter: brightness(1); opacity: 1; }
+                85% { transform: scale(1.1); filter: contrast(1.2); opacity: 1; }
+                100% { transform: scale(2.5); filter: brightness(3) blur(10px); opacity: 0; }
+            }
+            @keyframes mad-flash {
+                0%, 45% { opacity: 0; }
+                50% { opacity: 1; background: #fff; }
+                55% { opacity: 0.8; background: #a855f7; }
+                65%, 100% { opacity: 0; }
+            }
+            @keyframes mad-impact {
+                0% { opacity: 0; transform: scale(1.6) rotate(-2deg); filter: brightness(3) saturate(2); }
+                10% { opacity: 1; transform: scale(1.05) rotate(0deg); filter: brightness(1.2) saturate(1.2); }
+                15% { transform: scale(1.02) translate(-5px, 3px); }
+                20% { transform: scale(1.02) translate(5px, -3px); }
+                25% { transform: scale(1.0) translate(0, 0); filter: brightness(1) contrast(1.1); }
+                100% { opacity: 1; transform: scale(1.12); filter: brightness(1.05) contrast(1.15); }
+            }
+            #gojo-mad-overlay {
+                position: fixed; inset: 0; width: 100vw; height: 100vh;
+                background: #000; z-index: 2147483647;
+                display: flex; justify-content: center; align-items: center;
+                overflow: hidden; cursor: pointer;
+            }
+            #gojo-mad-overlay img { position: absolute; pointer-events: none; }
+            #gojo-img-1 { max-width: 100%; max-height: 100%; object-fit: contain; animation: mad-intro 1.4s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+            #gojo-flash { position: absolute; inset: 0; z-index: 2; pointer-events: none; animation: mad-flash 2.6s linear forwards; }
+            #gojo-img-2 { opacity: 0; width: 100vw; height: 100vh; object-fit: cover; animation: mad-impact 3.5s cubic-bezier(0.16, 1, 0.3, 1) 1.25s forwards; }
+        `;
+        document.head.appendChild(style);
+
+        const overlay = document.createElement('div');
+        overlay.id = 'gojo-mad-overlay';
+        overlay.innerHTML = `<img id="gojo-img-1" src="${IMG1}"><div id="gojo-flash"></div><img id="gojo-img-2" src="${IMG2}">`;
+        overlay.onclick = () => { overlay.remove(); style.remove(); };
+        document.body.appendChild(overlay);
+    };
+})();
