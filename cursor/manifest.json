@@ -6,7 +6,7 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "cursors/*.png"
+        "cursor/*.png"
       ],
       "matches": [
         "<all_urls>"
