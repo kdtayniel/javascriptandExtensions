@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "RGB Mouse",
+  "version": "1.4",
+  "description": "무지개색 클릭 원 효과와 좌우 클릭 마우스 포인터 색상 변경",
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "cursors/*.png"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "style.css"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ]
+}
