@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "ihatethisfileexten",
+  "version": "1.0.0",
+  "description": "웹 이미지를 우클릭으로 PNG(투명 배경 유지) 또는 JPG(흰색 배경 채우기)로 바로 저장합니다.",
+  "permissions": [
+    "contextMenus",
+    "downloads",
+    "offscreen"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "ihatethisfileexten",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
